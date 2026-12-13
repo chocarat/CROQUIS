@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#d4aa00">
 <style>
 *{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:#f2f4f7;color:#222}
-header.top{background:#d4aa00;color:#2b2200;padding:12px 14px;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+header.top{background:#d4aa00;color:#fff;text-shadow:0 1px 2px #0004;padding:12px 14px;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
 header.top h1{font-size:18px;margin:0;flex:1}
 main{padding:12px;max-width:760px;margin:auto;padding-bottom:90px}
 .card{background:#fff;border-radius:10px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
@@ -15,7 +15,7 @@ label{display:block;font-size:13px;color:#555;margin:10px 0 3px}
 input[type=text],input[type=date],input[type=number],textarea,select{width:100%;padding:10px;font-size:16px;border:1px solid #bbb;border-radius:8px;background:#fff}
 input[type=color]{width:70px;height:44px;padding:2px;border:1px solid #bbb;border-radius:8px;background:#fff}
 textarea{min-height:110px}
-button{font-size:16px;padding:11px 14px;border:0;border-radius:8px;background:#d4aa00;color:#2b2200;margin:4px 4px 4px 0}
+button{font-size:16px;padding:11px 14px;border:0;border-radius:8px;background:#d4aa00;color:#fff;text-shadow:0 1px 2px #0004;margin:4px 4px 4px 0}
 button.sec{background:#e3e8ef;color:#7a5f00}button.red{background:#b3261e}button.big{width:100%;padding:15px;font-size:18px}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>button{flex:0 0 auto}
 .chk{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #eee}.chk input{width:22px;height:22px}
@@ -40,7 +40,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:true};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='0.1',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#d4aa00',VTXT='#7a5f00';
+const VERSION='2.0',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#d4aa00',VTXT='#7a5f00';
 const TITULO='LEVANTAMIENTO';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const DEF='Por defecto';
@@ -55,7 +55,21 @@ let S,view={name:'home'},T,curRef='';
 const dbp=new Promise((res,rej)=>{const r=indexedDB.open('lev',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const kvGet=async k=>{const db=await dbp;return new Promise(r=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result)})};
 const kvSet=async(k,v)=>{const db=await dbp;return new Promise(r=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r()})};
-const save=()=>{xTouch();clearTimeout(T);T=setTimeout(async()=>{await kvSet('state',S);autoCopia()},300);xSoon()};
+const DIRTY=new Set();
+const save=()=>{xTouch();if(view.id)DIRTY.add(view.id);clearTimeout(T);T=setTimeout(persist,300);xSoon()};
+const STUBK=['id','nombre','color','tipoElem','titular','tipoVia','via','numero','piso','cp','poblacion','provincia','mod'];
+function stubOf(e){if(e.stub)return e;const s={stub:true,nF:(e.levs||[]).length};STUBK.forEach(k=>{if(e[k]!==undefined)s[k]=e[k]});return s}
+const idxState=()=>({...S,exps:S.exps.map(stubOf)});
+let persBusy=Promise.resolve();
+function persist(){persBusy=persBusy.then(async()=>{for(const id of [...DIRTY]){const e=S.exps.find(x=>x.id===id);if(e&&!e.stub)await kvSet('e:'+id,e);DIRTY.delete(id)}await kvSet('state',idxState());autoCopia()}).catch(er=>console.error(er));return persBusy}
+async function fullOf(id){const e=S.exps.find(x=>x.id===id);if(e&&!e.stub)return e;const r=await kvGet('e:'+id);if(r){normE(r);return r}return null}
+async function cargar(id){const i=S.exps.findIndex(x=>x.id===id);if(i<0)return false;if(!S.exps[i].stub)return true;let r=await kvGet('e:'+id);
+  if(!r&&DIR){try{if(await xPerm()){const d=await xDir();const fh=await d.getFileHandle('lev-'+id+'.json');const o=JSON.parse(await(await fh.getFile()).text());r=o.lev}}catch(_){}}
+  if(!r){alert('No se encuentran en este dispositivo los datos de este expediente. Pulsa «Sincronizar con la carpeta» en Inicio para traerlos desde Intercambio.');return false}
+  normE(r);S.exps[i]=r;return true}
+async function descargar(){await persist();S.exps=S.exps.map(e=>(e.stub||e.id===view.id)?e:stubOf(e))}
+async function migrar(){let ch=false;for(let i=0;i<S.exps.length;i++){const e=S.exps[i];if(!e.stub){delete e.bandeja;await kvSet('e:'+e.id,e);S.exps[i]=stubOf(e);ch=true}}if(ch)await kvSet('state',idxState())}
+async function adoptar(){const keep=[];let falta=0;for(const e of S.exps){if(!e.stub){delete e.bandeja;await kvSet('e:'+e.id,e);keep.push(stubOf(e))}else if(await kvGet('e:'+e.id))keep.push(e);else falta++}S.exps=keep;DIRTY.clear();if(falta)alert(falta+' expediente(s) de esa copia no traen sus datos (es una copia automática). Pulsa «Sincronizar con la carpeta» para traerlos desde Intercambio.')}
 const C=()=>S.exps.find(x=>x.id===view.id);
 const FI=()=>C().levs.find(f=>f.id===view.hid);
 const target=t=>t==='k'?FI():t==='s'?S.studio:t==='t'?S.studio.tec:t==='f'?S.fmt:C();
@@ -63,7 +77,7 @@ function getF(ref){if(ref==='x')return C().fachadas;return C().levs.find(f=>f.id
 const FT=()=>getF(curRef);
 const levPref=l=>sanN((l.prefijo||'').trim()||l.nombre||'LEV').slice(0,16);
 function normE(e){e.levs=e.levs||[];e.levs.forEach(l=>{l.fotos=l.fotos||[];l.croquis=l.croquis||[];l.nFot=l.nFot||0});e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.mod=e.mod||0}
-function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.studio=S.studio||{};if(S.studio.corr==null)S.studio.corr=DEFCORR;S.studio.tec=S.studio.tec||{};S.exps=S.exps||[];S.exps.forEach(normE)}
+function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.studio=S.studio||{};if(S.studio.corr==null)S.studio.corr=DEFCORR;S.studio.tec=S.studio.tec||{};S.exps=S.exps||[];S.exps.forEach(e=>{if(!e.stub)normE(e)})}
 
 const XDIR='Intercambio';let XT=null,xBusy=false;
 const xName=e=>'lev-'+e.id+'.json';
@@ -83,20 +97,22 @@ async function sincronizar(silent){
     for await(const [n,h] of d.entries()){if(h.kind!=='file'||!/^lev-.+\.json$/.test(n))continue;
       try{const o=JSON.parse(await(await h.getFile()).text());const r=o.lev;if(!r||!r.id)continue;seen.add(r.id);
         const i=S.exps.findIndex(x=>x.id===r.id);
-        if(i<0){S.exps.push(r);nu++}
-        else{const l=S.exps[i],rm=r.mod||0,lm=l.mod||0;
-          if(rm>lm){S.exps[i]=r;ac++}
-          else if(rm<lm){await xWriteObra(l);su++}
+        if(i<0){await kvSet('e:'+r.id,r);S.exps.push(stubOf(r));nu++}
+        else{const l=S.exps[i],rm=r.mod||0,lm=l.mod||0;const falta=l.stub&&!(await kvGet('e:'+l.id));
+          if(rm>lm||falta){if(view.id===r.id){normE(r);S.exps[i]=r;DIRTY.add(r.id)}else{await kvSet('e:'+r.id,r);S.exps[i]=stubOf(r)}ac++}
+          else if(rm<lm){const fl=await fullOf(l.id);if(fl){await xWriteObra(fl);su++}}
           else ig++}}catch(_){}}
-    for(const e of S.exps)if(!seen.has(e.id)){await xWriteObra(e);su++}
-    norm();await kvSet('state',S);
+    for(const e of [...S.exps])if(!seen.has(e.id)){const fl=await fullOf(e.id);if(fl){await xWriteObra(fl);su++}}
+    norm();await persist();
     if(nu||ac||!silent){render();toast('🔄 Sincronizado · nuevos: '+nu+' · actualizados desde la carpeta: '+ac+' · enviados a la carpeta: '+su+' · sin cambios: '+ig)}}
   catch(e){if(!silent)alert('Error al sincronizar: '+(e.message||e))}
   xBusy=false}
 async function xBorrar(id){if(!xOn())return;try{if(!await xPerm())return;const d=await xDir();await d.removeEntry('lev-'+id+'.json')}catch(_){}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(XT);xWriteCur()}else sincronizar(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(XT);xWriteCur();persist()}else sincronizar(true)});
 function abrirGuia(){window.open('guia.pdf','_blank')}
-function go(name,id,hid){view={name,id,hid};render();scrollTo(0,0)}
+function go(name,id,hid){
+  if(id&&name!=='home'){const e=S.exps.find(x=>x.id===id);if(e&&e.stub){cargar(id).then(ok=>{if(ok){view={name,id,hid};render();scrollTo(0,0)}});return}}
+  view={name,id,hid};render();scrollTo(0,0);if(name==='home')descargar()}
 function render(){
   $('#app').innerHTML=avisoPend()+tabsHtml()+({home:vHome,exp:vExp,levs:vLevs,lev:vLev,ajustes:vAjustes,acerca:vAcerca})[view.name]();
   $('#tt').textContent=({home:'CROQUIS',exp:'Expediente · Datos generales',levs:'Expediente · Levantamientos',lev:'Levantamiento',ajustes:'Ajustes',acerca:'Acerca de'})[view.name];
@@ -131,7 +147,7 @@ function vLev(){const e=C(),f=FI();
   <div>${btnFile('🖼 Añadir croquis (galería)','multiple',"addCroquis(this)")}${btnFile('📷 Hacer foto','capture="environment"',"addCroquis(this)")}</div></div>
   <div class="card"><h3>Observaciones</h3><textarea id="obsl" style="min-height:120px" data-t="k" data-k="obs">${esc(f.obs)}</textarea><button class="sec" onclick="dictar('obsl')">🎤 Dictar</button></div>
   <div class="bar"><button class="big" onclick="go('levs','${e.id}')">✔ Hecho</button></div>`}
-async function addCroquis(inp){try{const fl=[...inp.files],f=FI();await guardarOriginales(fl,C(),levPref(f)+'_croquis',false,'Croquis');for(const x of fl){const r=await reduce(x,2400,'image/jpeg');f.croquis.push({...r,pie:''})}}catch(er){alert('Error con la imagen: '+er.message)}inp.value='';save();render()}
+async function addCroquis(inp){try{const fl=[...inp.files],f=FI();await guardarOriginales(fl,C(),levPref(f)+'_croquis',false,'Croquis');for(const x of fl){const r=await reduce(x,2400,'image/jpeg',.88);f.croquis.push({...r,pie:''})}}catch(er){alert('Error con la imagen: '+er.message)}inp.value='';save();render()}
 function delCroq(i){if(confirm('¿Quitar este croquis de la app? El original sigue en la carpeta.')){FI().croquis.splice(i,1);save();render()}}
 function moveCroq(i,d){const a=FI().croquis,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render()}
 function vHome(){
@@ -139,7 +155,7 @@ function vHome(){
   if(!S.exps.length)h+='<p class="mut">Crea tu primer expediente y revisa antes los Ajustes (⚙): carpeta de guardado, estudio, logo y formato.</p>';
   S.exps.forEach(e=>{
     h+=`<div class="card" style="border-left:8px solid ${e.color||'#d9d9d9'}"><h3>${esc(e.nombre)||'(sin nº de expediente)'}</h3><div class="mut">${esc(e.tipoElem)}${e.tipoElem&&dirLarga(e)?' · ':''}${esc(dirLarga(e))}</div><div class="mut">${esc(e.titular)}</div>
-    <button onclick="go('exp','${e.id}')">Datos generales</button><button onclick="go('levs','${e.id}')">Levantamientos (${(e.levs||[]).length})</button><button class="sec" onclick="generarWord('${e.id}',this)">📄 Generar Word</button></div>`});
+    <button onclick="go('exp','${e.id}')">Datos generales</button><button onclick="go('levs','${e.id}')">Levantamientos (${e.stub?(e.nF||0):(e.levs||[]).length})</button><button class="sec" onclick="generarWord('${e.id}',this)">📄 Generar Word</button></div>`});
   return h}
 const fl=(k,l,x={})=>{const t=x.t||'o',e=target(t),id=x.list?'dl_'+t+k:'';return `<div><label>${l}</label><input type="${x.type||'text'}" ${x.type==='number'?'step="any" inputmode="decimal"':''} data-t="${t}" data-k="${k}" value="${esc(e[k])}" ${id?`list="${id}"`:''} ${x.ph?`placeholder="${esc(x.ph)}"`:''}>${id?`<datalist id="${id}">${x.list.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`:''}</div>`};
 const sl=(k,l,opts,t,x={})=>{const e=target(t),v=e[k]||(x.def||'');return `<div><label>${l}</label><select data-t="${t}" data-k="${k}" ${x.rr?'data-rr="1"':''}>${x.def?'':'<option value=""></option>'}${opts.map(o=>`<option ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`};
@@ -168,7 +184,7 @@ function vExp(){const e=C();
   <button class="sec" onclick="go('home')">Volver</button><button onclick="generarWord('${e.id}',this)">📄 Generar Word</button><button class="sec" onclick="exportarCEE()">📤 Exportar expediente</button><button class="red" onclick="delCEE()">Borrar expediente</button>`}
 function phUI(ref,label){const fs=getF(ref);const q="'"+ref+"'";
   return `<div style="margin-top:6px"><b>${label}</b> (${fs.length})<div>
-  <label style="display:inline-block;background:${VERDE};color:#2b2200;padding:10px 13px;border-radius:8px;margin-top:6px">📷 Hacer foto<input type="file" accept="image/*" capture="environment" hidden onchange="addFotosRef(${q},this)"></label>
+  <label style="display:inline-block;background:${VERDE};color:#fff;padding:10px 13px;border-radius:8px;margin-top:6px">📷 Hacer foto<input type="file" accept="image/*" capture="environment" hidden onchange="addFotosRef(${q},this)"></label>
   <label style="display:inline-block;background:#e3e8ef;color:${VTXT};padding:10px 13px;border-radius:8px;margin-top:6px">🖼 Galería<input type="file" accept="image/*" multiple hidden onchange="addFotosRef(${q},this)"></label></div>
   ${fs.map((f,i)=>`<div class="ph"><img src="${f.data}"><div class="f"><input type="text" id="pie_${ref}_${i}" placeholder="Pie de foto" value="${esc(f.pie)}" oninput="getF(${q})[${i}].pie=this.value;save()"><button class="sec" onclick="dictar('pie_${ref}_${i}')">🎤 Dictar pie</button>
   <button onclick="editF(${q},${i})">✏ Marcar</button>${f.orig?`<button class="sec" onclick="restF(${q},${i})">↺ Original</button>`:''}<button class="sec" onclick="moveFotoRef(${q},${i},-1)">↑</button><button class="sec" onclick="moveFotoRef(${q},${i},1)">↓</button><button class="red" onclick="delFotoRef(${q},${i})">✕</button></div></div>`).join('')}</div>`}
@@ -214,7 +230,7 @@ async function abrirRafaga(ref){
       if(!blob){const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.95))}
       const f=new File([blob],'foto.jpg',{type:blob.type||'image/jpeg',lastModified:Date.now()});
       await guardarOriginales([f],e,loc,true);
-      const r=await reduce(f,1600,'image/jpeg');const it={id:uid(),...r,pie:''};BAND.push(it);nuevas.push(it.id);n++;if(lv)lv.nFot=(lv.nFot||0)+1;
+      const r=await reduce(f,1280,'image/jpeg');const it={id:uid(),...r,pie:''};BAND.push(it);nuevas.push(it.id);n++;if(lv)lv.nFot=(lv.nFot||0)+1;
       ov.querySelector('#rafn').textContent=n+(n===1?' foto':' fotos')}
     catch(er){alert('Error al hacer la foto: '+(er.message||er))}
     b.style.opacity='1';busy=false}}
@@ -229,7 +245,7 @@ function cerrarBandeja(){const t=document.getElementById('tray');if(t)t.remove()
 function bandejaAdd(){const ids=bandejaSel();if(!ids.length){toast('Marca alguna foto');return}const dest=getF(TRAYREF);
   ids.forEach(id=>{const it=BAND.find(x=>x.id===id);if(it){const r={...it};delete r.id;r.pie='';dest.push(r)}});
   save();cerrarBandeja();toast('✔ '+ids.length+' foto'+(ids.length>1?'s':'')+' singular'+(ids.length>1?'es':'')+' añadida'+(ids.length>1?'s':''))}
-async function addFotosRef(ref,inp){try{const fl=[...inp.files];const ff=ref.startsWith('f:')?C().levs.find(x=>x.id===ref.slice(2)):null;await guardarOriginales(fl,C(),ff?levPref(ff):'');for(const f of fl){const r=await reduce(f,1600,'image/jpeg');getF(ref).push({...r,pie:''})}}catch(e){alert('Error con la foto: '+e.message)}inp.value='';save();render()}
+async function addFotosRef(ref,inp){try{const fl=[...inp.files];const ff=ref.startsWith('f:')?C().levs.find(x=>x.id===ref.slice(2)):null;await guardarOriginales(fl,C(),ff?levPref(ff):'');for(const f of fl){const r=await reduce(f,1280,'image/jpeg');getF(ref).push({...r,pie:''})}}catch(e){alert('Error con la foto: '+e.message)}inp.value='';save();render()}
 function delFotoRef(ref,i){getF(ref).splice(i,1);save();render()}
 function moveFotoRef(ref,i,d){const f=getF(ref),j=i+d;if(j<0||j>=f.length)return;[f[i],f[j]]=[f[j],f[i]];save();render()}
 function editF(ref,i){curRef=ref;editFoto(i)}
@@ -309,20 +325,20 @@ function vAjustes(){const s=S.studio,t=s.tec,f=S.fmt;
   <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="subcarpeta" ${f.subcarpeta?'checked':''}>Crear una subcarpeta por expediente (recomendado)</label>
    <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="guardarOrig" ${f.guardarOrig!==false?'checked':''}>Guardar también las fotos originales (alta resolución) en la subcarpeta «Fotos» (los croquis, en «Croquis»)</label>
    <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="intercambio" ${f.intercambio!==false?'checked':''}>Intercambio de expedientes con la carpeta (subcarpeta «Intercambio») para compartirlos con otros dispositivos</label>`:'<p class="mut">Este navegador no permite elegir una carpeta. Los Word se descargan.</p>'}</div>
-  <div class="card"><h3>Copia de seguridad</h3><p class="mut">${DIR?'Con carpeta elegida, la copia se guarda en ella. «lev-autocopia.json» se actualiza sola al generar cada Word y cada 10 min de uso. Última: '+esc(localStorage.getItem('lev_ultimaCopia')||'ninguna'):'Elige una carpeta de guardado para activar la copia automática.'}</p><button onclick="exportar()">Exportar JSON</button><label style="display:inline-block;background:#e3e8ef;color:${VTXT};padding:11px 14px;border-radius:8px">Importar<input type="file" accept=".json" hidden onchange="importar(this)"></label></div>
+  <div class="card"><h3>Copia de seguridad</h3><p class="mut">${DIR?'Con carpeta elegida, la copia se guarda en ella. «lev-autocopia.json» se actualiza sola al generar cada Word y cada 10 min de uso; guarda los ajustes y la lista de expedientes (los datos de cada expediente están en su archivo de la subcarpeta Intercambio). Última: '+esc(localStorage.getItem('lev_ultimaCopia')||'ninguna'):'Elige una carpeta de guardado para activar la copia automática.'}</p><button onclick="exportar()">Exportar JSON</button><label style="display:inline-block;background:#e3e8ef;color:${VTXT};padding:11px 14px;border-radius:8px">Importar<input type="file" accept=".json" hidden onchange="importar(this)"></label></div>
   <div class="card"><button class="sec" onclick="go('acerca')">Acerca de · versión ${VERSION}</button></div>`}
 function vAcerca(){return `<div class="card" style="text-align:center"><img src="icon-192.png" style="width:96px;border-radius:18px"><h3>CROQUIS · Levantamientos y croquis</h3><div class="mut">Versión ${VERSION} · ${FECHA_V}</div></div>
-  <div class="card"><h3>Ayuda</h3><p>Guía de uso de la aplicación: instalación, ajustes, expedientes, levantamientos, ráfaga de fotos, croquis y problemas frecuentes.</p><a href="guia.pdf" target="_blank" rel="noopener" style="display:block;text-align:center;background:#d4aa00;color:#2b2200;padding:13px;border-radius:8px;text-decoration:none;font-size:16px">📖 Abrir la guía de uso (PDF)</a></div>
+  <div class="card"><h3>Ayuda</h3><p>Guía de uso de la aplicación: instalación, ajustes, expedientes, levantamientos, ráfaga de fotos, croquis y problemas frecuentes.</p><a href="guia.pdf" target="_blank" rel="noopener" style="display:block;text-align:center;background:#d4aa00;color:#fff;padding:13px;border-radius:8px;text-decoration:none;font-size:16px">📖 Abrir la guía de uso (PDF)</a></div>
   <div class="card"><h3>Información</h3><p>Aplicación web para organizar levantamientos in situ: datos del expediente, fotos en ráfaga guardadas directamente en la carpeta, croquis con medidas y un Word de apoyo.</p>
   <p class="mut">Los datos se guardan únicamente en este dispositivo (navegador). No se envían a ningún servidor. Haz copias con Exportar JSON en Ajustes.</p></div>
   <div class="card"><h3>Autor</h3><p>${esc(AUTOR)}</p><h3>Licencia</h3><p>© 2026 Javier Peña Alcalde. Licencia MIT.</p><h3>Componentes de terceros</h3><p class="mut">docx (MIT) para generar el archivo Word. Los logos que añada cada usuario son propiedad de sus titulares.</p></div>
   <button class="sec" onclick="go('ajustes')">Volver</button>`}
-function nuevoCEE(){const e={id:uid(),nombre:'',color:'#d9d9d9',logos:[],fachadas:[],levs:[],mod:Date.now()};S.exps.push(e);save();go('exp',e.id)}
-function delCEE(){if(confirm('¿Borrar este expediente y todos sus datos?\n\nSe borrará también su archivo de la carpeta Intercambio. Las fotos guardadas en la carpeta no se tocan. Si lo tienes en otro dispositivo, bórralo allí también para que no vuelva a aparecer.')){const id=view.id;S.exps=S.exps.filter(o=>o.id!==id);xBorrar(id);save();go('home')}}
-async function reduce(file,max,type){const b=await createImageBitmap(file);const k=Math.min(1,max/Math.max(b.width,b.height));const w=Math.round(b.width*k),h=Math.round(b.height*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(b,0,0,w,h);return{data:c.toDataURL(type,.85),w,h}}
+function nuevoCEE(){const e={id:uid(),nombre:'',color:'#d9d9d9',logos:[],fachadas:[],levs:[],mod:Date.now()};normE(e);S.exps.push(e);DIRTY.add(e.id);save();go('exp',e.id)}
+function delCEE(){if(confirm('¿Borrar este expediente y todos sus datos?\n\nSe borrará también su archivo de la carpeta Intercambio. Las fotos guardadas en la carpeta no se tocan. Si lo tienes en otro dispositivo, bórralo allí también para que no vuelva a aparecer.')){const id=view.id;S.exps=S.exps.filter(o=>o.id!==id);xBorrar(id);kvDel('e:'+id);DIRTY.delete(id);save();go('home')}}
+async function reduce(file,max,type,qual){const b=await createImageBitmap(file);const k=Math.min(1,max/Math.max(b.width,b.height));const w=Math.round(b.width*k),h=Math.round(b.height*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(b,0,0,w,h);return{data:c.toDataURL(type,qual||.8),w,h}}
 async function setImg(k,inp){const f=inp.files[0];if(!f)return;try{const r=await reduce(f,1800,'image/jpeg');C()[k]=r;save();render()}catch(e){alert('Error con la imagen: '+e.message)}inp.value=''}
 function delImg(k){delete C()[k];save();render()}
-async function addFach(inp){try{const fl=[...inp.files];await guardarOriginales(fl,C(),'fachada');for(const f of fl){const r=await reduce(f,1600,'image/jpeg');r.pie='';C().fachadas.push(r)}}catch(e){alert('Error con la imagen: '+e.message)}inp.value='';save();render()}
+async function addFach(inp){try{const fl=[...inp.files];await guardarOriginales(fl,C(),'fachada');for(const f of fl){const r=await reduce(f,1280,'image/jpeg');r.pie='';C().fachadas.push(r)}}catch(e){alert('Error con la imagen: '+e.message)}inp.value='';save();render()}
 function delFach(i){C().fachadas.splice(i,1);save();render()}
 function moveFach(i,d){const f=C().fachadas,j=i+d;if(j<0||j>=f.length)return;[f[i],f[j]]=[f[j],f[i]];save();render()}
 async function setLogo(inp){const f=inp.files[0];if(!f)return;const r=await reduce(f,500,'image/png');S.studio.logo=r.data;S.studio.lw=r.w;S.studio.lh=r.h;save();render()}
@@ -331,7 +347,7 @@ function delLogo(i){C().logos.splice(i,1);save();render()}
 function exportarCEE(){const o=C();dl(new Blob([JSON.stringify({tipo:'lev',version:1,lev:o})],{type:'application/json'}),'lev-'+(o.nombre||'sin-nombre').replace(/[^\w.-]+/g,'_')+'.json')}
 async function importarCEE(inp){let n=0,u=0;try{for(const f of inp.files){const d=JSON.parse(await f.text());const lista=d.tipo==='lev'?[d.lev]:(d.tipo==='levs'?d.levs:null);
   if(!lista){alert('«'+f.name+'» no es un archivo de CROQUIS. Para copias de seguridad usa Ajustes › Importar.');continue}
-  for(const ob of lista){const ex=S.exps.find(x=>x.id===ob.id);
+  for(const ob of lista){let ex=S.exps.find(x=>x.id===ob.id);if(ex&&ex.stub){const fx=await fullOf(ex.id);if(fx){S.exps[S.exps.indexOf(ex)]=fx;ex=fx}}DIRTY.add(ob.id);
     if(ex){if(!confirm('El expediente «'+(ex.nombre||dirCorta(ex))+'» ya existe. ¿Sustituirlo por el del archivo?'))continue;Object.assign(ex,ob);u++}
     else{S.exps.push(ob);n++}}}}
   catch(e){alert('Archivo no válido: '+e.message)}
@@ -348,10 +364,10 @@ async function guardarEnCarpeta(blob,name,e){
   const fh=await d.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close();
   return DIR.name+(sub?'/'+d.name:'')+'/'+name}
 function dl(blob,name){const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)}
-async function copiaEnCarpeta(nombre){
+async function copiaEnCarpeta(nombre,obj){
   if(!DIR)return null;
   const fh=await DIR.getFileHandle(nombre,{create:true});const w=await fh.createWritable();
-  await w.write(new Blob([JSON.stringify(S)],{type:'application/json'}));await w.close();
+  await w.write(new Blob([JSON.stringify(obj||idxState())],{type:'application/json'}));await w.close();
   localStorage.setItem('lev_ultimaCopia',new Date().toLocaleString('es-ES'));return DIR.name+'/'+nombre}
 async function autoCopia(forzar){
   if(!DIR)return;
@@ -361,16 +377,17 @@ async function autoCopia(forzar){
     await copiaEnCarpeta('lev-autocopia.json');localStorage.setItem('lev_ultimaCopiaMs',Date.now())}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)autoCopia()});
 async function exportar(){
+  const full=[];for(const e of S.exps){const f=await fullOf(e.id);if(f)full.push(f)}const obj={...idxState(),exps:full};
   const n='lev-backup-'+new Date().toISOString().slice(0,10)+'.json';
-  if(DIR&&await permisoDir()){try{const r=await copiaEnCarpeta(n);alert('✔ Copia guardada en: '+r);return}catch(e){alert('No se pudo guardar en la carpeta ('+(e.message||e)+'). Se descargará.')}}
-  dl(new Blob([JSON.stringify(S)],{type:'application/json'}),n)}
-async function importar(inp){const f=inp.files[0];if(f){const t=await f.text();if(/^\s*\{\s*"tipo"\s*:\s*"pats?"/.test(t)){alert('Este archivo es de un expediente. Impórtalo desde Inicio › Importar expediente.');inp.value='';return}
-  if(confirm('Esto reemplaza los datos actuales. ¿Continuar?')){S=JSON.parse(t);norm();await kvSet('state',S);go('home')}}}
+  if(DIR&&await permisoDir()){try{const r=await copiaEnCarpeta(n,obj);alert('✔ Copia guardada en: '+r);return}catch(e){alert('No se pudo guardar en la carpeta ('+(e.message||e)+'). Se descargará.')}}
+  dl(new Blob([JSON.stringify(obj)],{type:'application/json'}),n)}
+async function importar(inp){const f=inp.files[0];if(f){const t=await f.text();if(/^\s*\{\s*"tipo"\s*:\s*"levs?"/.test(t)){alert('Este archivo es de un expediente. Impórtalo desde Inicio › Importar expediente.');inp.value='';return}
+  if(confirm('Esto reemplaza los datos actuales. ¿Continuar?')){S=JSON.parse(t);await adoptar();norm();await persist();go('home')}}}
 const b64=u=>Uint8Array.from(atob(u.split(',')[1]),c=>c.charCodeAt(0));
 function loadScript(u){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar '+u));document.head.appendChild(s)})}
 async function loadDocx(){for(const u of ['https://unpkg.com/docx@9/dist/index.iife.js','https://cdn.jsdelivr.net/npm/docx@9/dist/index.iife.js']){try{await loadScript(u);if(typeof docx!=='undefined')return}catch(_){}}throw new Error('No se pudo cargar la librería docx (¿sin conexión?)')}
 async function generarWord(id,btn,onlyId){const t=btn.textContent;btn.textContent='Generando…';
-  const e=S.exps.find(x=>x.id===id);
+  const e=await fullOf(id);if(!e){alert('No se encuentran los datos de este expediente.');btn.textContent=t;return}
   try{if(typeof docx==='undefined')await loadDocx();const dirOk=DIR?await permisoDir():false;await generar0(e,dirOk,onlyId)}catch(err){alert('Error al generar: '+(err&&err.message||err)+'\n'+((err&&err.stack)||'').slice(0,300))}
   btn.textContent=t}
 async function generar0(e,dirOk,onlyId){
@@ -451,6 +468,6 @@ async function generar0(e,dirOk,onlyId){
   if(DIR&&dirOk){try{const ruta=await guardarEnCarpeta(blob,name,e);await autoCopia(true);alert('✔ Guardado en: '+ruta);return}catch(er){alert('No se pudo guardar en la carpeta ('+(er.message||er)+'). Se descargará.')}}
   dl(blob,name)}
 window.addEventListener('unhandledrejection',e=>alert('Error: '+(e.reason&&e.reason.message||e.reason)));
-(async()=>{try{DIR=await kvGet('dir')||null}catch(_){DIR=null}S=await kvGet('state')||{studio:{nombre:'',lineas:'',firmante:'',logo:null,tec:{}},exps:[]};norm();render();sincronizar(true);
+(async()=>{try{DIR=await kvGet('dir')||null}catch(_){DIR=null}S=await kvGet('state')||{studio:{nombre:'',lineas:'',firmante:'',logo:null,tec:{}},exps:[]};norm();await migrar();render();sincronizar(true);
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')})();
 </script></body></html>
