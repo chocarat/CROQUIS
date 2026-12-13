@@ -1,11 +1,11 @@
 {
- "name": "LEVANTAMIENTO - Expedientes y croquis",
- "short_name": "LEVANTAMIENTO",
+ "name": "CROQUIS - Levantamientos y croquis",
+ "short_name": "CROQUIS",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#a67c00",
- "theme_color": "#a67c00",
+ "background_color": "#c99700",
+ "theme_color": "#c99700",
  "lang": "es",
  "icons": [
   {

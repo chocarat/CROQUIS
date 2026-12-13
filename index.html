@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LEVANTAMIENTO</title>
+<title>CROQUIS</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
-<meta name="theme-color" content="#a67c00">
+<meta name="theme-color" content="#c99700">
 <style>
 *{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:#f2f4f7;color:#222}
-header.top{background:#a67c00;color:#fff;padding:12px 14px;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+header.top{background:#c99700;color:#fff;padding:12px 14px;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
 header.top h1{font-size:18px;margin:0;flex:1}
 main{padding:12px;max-width:760px;margin:auto;padding-bottom:90px}
 .card{background:#fff;border-radius:10px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
@@ -15,8 +15,8 @@ label{display:block;font-size:13px;color:#555;margin:10px 0 3px}
 input[type=text],input[type=date],input[type=number],textarea,select{width:100%;padding:10px;font-size:16px;border:1px solid #bbb;border-radius:8px;background:#fff}
 input[type=color]{width:70px;height:44px;padding:2px;border:1px solid #bbb;border-radius:8px;background:#fff}
 textarea{min-height:110px}
-button{font-size:16px;padding:11px 14px;border:0;border-radius:8px;background:#a67c00;color:#fff;margin:4px 4px 4px 0}
-button.sec{background:#e3e8ef;color:#a67c00}button.red{background:#b3261e}button.big{width:100%;padding:15px;font-size:18px}
+button{font-size:16px;padding:11px 14px;border:0;border-radius:8px;background:#c99700;color:#fff;margin:4px 4px 4px 0}
+button.sec{background:#e3e8ef;color:#c99700}button.red{background:#b3261e}button.big{width:100%;padding:15px;font-size:18px}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>button{flex:0 0 auto}
 .chk{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #eee}.chk input{width:22px;height:22px}
 .chk small{color:#777}
@@ -29,10 +29,10 @@ button.sec{background:#e3e8ef;color:#a67c00}button.red{background:#b3261e}button
 .ann .cv{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px}
 .ann canvas{max-width:100%;max-height:100%;touch-action:none;background:#000}
 .ann .sw{width:34px;height:34px;padding:0;border-radius:50%;border:2px solid #fff}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sub{color:#a67c00;font-weight:600;margin:14px 0 2px;border-bottom:1px solid #eee}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sub{color:#c99700;font-weight:600;margin:14px 0 2px;border-bottom:1px solid #eee}
 .bar{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;box-shadow:0 -2px 6px #0003}
 </style></head><body>
-<header class="top"><h1 id="tt">LEVANTAMIENTO</h1><button class="sec" onclick="go('home')">Inicio</button><button class="sec" onclick="abrirGuia()" title="Ayuda" aria-label="Ayuda">?</button><button class="sec" onclick="go('ajustes')">⚙</button></header>
+<header class="top"><h1 id="tt">CROQUIS</h1><button class="sec" onclick="go('home')">Inicio</button><button class="sec" onclick="abrirGuia()" title="Ayuda" aria-label="Ayuda">?</button><button class="sec" onclick="go('ajustes')">⚙</button></header>
 <main id="app"></main>
 <script src="https://unpkg.com/docx@9/dist/index.iife.js"></script>
 <script>
@@ -40,7 +40,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:true};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='0.1',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#a67c00';
+const VERSION='0.1',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#c99700';
 const TITULO='LEVANTAMIENTO';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const DEF='Por defecto';
@@ -99,7 +99,7 @@ function abrirGuia(){window.open('guia.pdf','_blank')}
 function go(name,id,hid){view={name,id,hid};render();scrollTo(0,0)}
 function render(){
   $('#app').innerHTML=avisoPend()+tabsHtml()+({home:vHome,exp:vExp,levs:vLevs,lev:vLev,ajustes:vAjustes,acerca:vAcerca})[view.name]();
-  $('#tt').textContent=({home:'LEVANTAMIENTO',exp:'Expediente · Datos generales',levs:'Expediente · Levantamientos',lev:'Levantamiento',ajustes:'Ajustes',acerca:'Acerca de'})[view.name];
+  $('#tt').textContent=({home:'CROQUIS',exp:'Expediente · Datos generales',levs:'Expediente · Levantamientos',lev:'Levantamiento',ajustes:'Ajustes',acerca:'Acerca de'})[view.name];
   document.querySelectorAll('[data-k]').forEach(el=>{const h=()=>{const o=target(el.dataset.t);o[el.dataset.k]=el.type==='checkbox'?el.checked:el.value;save()};el.oninput=h;el.onchange=()=>{h();if(el.dataset.rr)render()}});
 }
 const dirCorta=e=>[[e.tipoVia,e.via].filter(Boolean).join(' '),e.numero].filter(Boolean).join(', ');
@@ -311,8 +311,8 @@ function vAjustes(){const s=S.studio,t=s.tec,f=S.fmt;
    <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="intercambio" ${f.intercambio!==false?'checked':''}>Intercambio de expedientes con la carpeta (subcarpeta «Intercambio») para compartirlos con otros dispositivos</label>`:'<p class="mut">Este navegador no permite elegir una carpeta. Los Word se descargan.</p>'}</div>
   <div class="card"><h3>Copia de seguridad</h3><p class="mut">${DIR?'Con carpeta elegida, la copia se guarda en ella. «lev-autocopia.json» se actualiza sola al generar cada Word y cada 10 min de uso. Última: '+esc(localStorage.getItem('lev_ultimaCopia')||'ninguna'):'Elige una carpeta de guardado para activar la copia automática.'}</p><button onclick="exportar()">Exportar JSON</button><label style="display:inline-block;background:#e3e8ef;color:${VERDE};padding:11px 14px;border-radius:8px">Importar<input type="file" accept=".json" hidden onchange="importar(this)"></label></div>
   <div class="card"><button class="sec" onclick="go('acerca')">Acerca de · versión ${VERSION}</button></div>`}
-function vAcerca(){return `<div class="card" style="text-align:center"><img src="icon-192.png" style="width:96px;border-radius:18px"><h3>LEVANTAMIENTO · Registro de levantamientos</h3><div class="mut">Versión ${VERSION} · ${FECHA_V}</div></div>
-  <div class="card"><h3>Ayuda</h3><p>Guía de uso de la aplicación: instalación, ajustes, expedientes, levantamientos, ráfaga de fotos, croquis y problemas frecuentes.</p><a href="guia.pdf" target="_blank" rel="noopener" style="display:block;text-align:center;background:#a67c00;color:#fff;padding:13px;border-radius:8px;text-decoration:none;font-size:16px">📖 Abrir la guía de uso (PDF)</a></div>
+function vAcerca(){return `<div class="card" style="text-align:center"><img src="icon-192.png" style="width:96px;border-radius:18px"><h3>CROQUIS · Levantamientos y croquis</h3><div class="mut">Versión ${VERSION} · ${FECHA_V}</div></div>
+  <div class="card"><h3>Ayuda</h3><p>Guía de uso de la aplicación: instalación, ajustes, expedientes, levantamientos, ráfaga de fotos, croquis y problemas frecuentes.</p><a href="guia.pdf" target="_blank" rel="noopener" style="display:block;text-align:center;background:#c99700;color:#fff;padding:13px;border-radius:8px;text-decoration:none;font-size:16px">📖 Abrir la guía de uso (PDF)</a></div>
   <div class="card"><h3>Información</h3><p>Aplicación web para organizar levantamientos in situ: datos del expediente, fotos en ráfaga guardadas directamente en la carpeta, croquis con medidas y un Word de apoyo.</p>
   <p class="mut">Los datos se guardan únicamente en este dispositivo (navegador). No se envían a ningún servidor. Haz copias con Exportar JSON en Ajustes.</p></div>
   <div class="card"><h3>Autor</h3><p>${esc(AUTOR)}</p><h3>Licencia</h3><p>© 2026 Javier Peña Alcalde. Licencia MIT.</p><h3>Componentes de terceros</h3><p class="mut">docx (MIT) para generar el archivo Word. Los logos que añada cada usuario son propiedad de sus titulares.</p></div>
@@ -330,7 +330,7 @@ async function addLogos(inp){try{for(const f of inp.files){const r=await reduce(
 function delLogo(i){C().logos.splice(i,1);save();render()}
 function exportarCEE(){const o=C();dl(new Blob([JSON.stringify({tipo:'lev',version:1,lev:o})],{type:'application/json'}),'lev-'+(o.nombre||'sin-nombre').replace(/[^\w.-]+/g,'_')+'.json')}
 async function importarCEE(inp){let n=0,u=0;try{for(const f of inp.files){const d=JSON.parse(await f.text());const lista=d.tipo==='lev'?[d.lev]:(d.tipo==='levs'?d.levs:null);
-  if(!lista){alert('«'+f.name+'» no es un archivo de LEVANTAMIENTO. Para copias de seguridad usa Ajustes › Importar.');continue}
+  if(!lista){alert('«'+f.name+'» no es un archivo de CROQUIS. Para copias de seguridad usa Ajustes › Importar.');continue}
   for(const ob of lista){const ex=S.exps.find(x=>x.id===ob.id);
     if(ex){if(!confirm('El expediente «'+(ex.nombre||dirCorta(ex))+'» ya existe. ¿Sustituirlo por el del archivo?'))continue;Object.assign(ex,ob);u++}
     else{S.exps.push(ob);n++}}}}
