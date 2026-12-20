@@ -150,41 +150,45 @@ function vLev(){const e=C(),f=FI();
 
 function abrirPizarra(idx){
   const f=FI(),old=(idx!=null&&idx>=0)?f.croquis[idx]:null;
-  let W=old&&old.vec?old.vec.W:1600,H=old&&old.vec?old.vec.H:1200;
   let strokes=old&&old.vec?old.vec.s.slice():[],hist=[],redo=[],snap=null;
   const cols=['#111111','#8c8c8c','#d32f2f','#1565c0','#2e7d32'];
-  let tool='pen',col=cols[0],dirty=false,penSeen=false,cur=null,curId=null,zoom=1,tx=0,ty=0,bx=0,by=0,erasing=false,delPushed=false,gest=null;
-  const ptrs=new Map();
+  let tool='pen',col=cols[0],dirty=false,penSeen=false,cur=null,curId=null,zoom=1,tx=0,ty=0,erasing=false,delPushed=false,gest=null,cw=0,ch=0,raf=0;
+  const dpr=window.devicePixelRatio||1,ptrs=new Map(),MG=40;
   const ov=document.createElement('div');ov.className='ann';ov.id='pz';
-  ov.innerHTML=`<div class="tb"><button data-t="pen" class="sec on">✏ Lápiz</button><button data-t="era" class="sec">⌫ Goma</button><button data-t="del" class="sec">✂ Trazo</button><button data-t="pan" class="sec">✋</button>${cols.map(c=>`<button class="sw" data-c="${c}" style="background:${c}"></button>`).join('')}<select id="pzw" style="width:auto;padding:8px"><option value="1.5">Extrafino</option><option value="3">Fino</option><option value="6" selected>Medio</option><option value="12">Grueso</option></select><button class="sec" id="pzu" title="Deshacer">↶</button><button class="sec" id="pzr" title="Rehacer">↷</button><button class="sec" id="pzf" title="Ajustar">⌖</button><button class="sec" id="pzo" title="Girar lienzo">↻</button><button class="sec" id="pzl" title="Borrar todo">🗑</button><button id="pzs">✔ Guardar</button><button class="red" id="pzx">✕</button></div><div class="cv" style="position:relative;touch-action:none;background:#555"><canvas style="position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;touch-action:none;max-width:none;max-height:none"></canvas></div>`;
+  ov.innerHTML=`<div class="tb"><button data-t="pen" class="sec on">✏ Lápiz</button><button data-t="era" class="sec">⌫ Goma</button><button data-t="del" class="sec">✂ Trazo</button><button data-t="pan" class="sec">✋</button>${cols.map(c=>`<button class="sw" data-c="${c}" style="background:${c}"></button>`).join('')}<select id="pzw" style="width:auto;padding:8px"><option value="1.5">Extrafino</option><option value="3">Fino</option><option value="6" selected>Medio</option><option value="12">Grueso</option></select><button class="sec" id="pzu" title="Deshacer">↶</button><button class="sec" id="pzr" title="Rehacer">↷</button><button class="sec" id="pzf" title="Ver todo el dibujo">⌖</button><button class="sec" id="pzk" title="Bloquear giro de pantalla">🔓</button><button class="sec" id="pzl" title="Borrar todo">🗑</button><button id="pzs">✔ Guardar</button><button class="red" id="pzx">✕</button></div><div class="cv" style="position:relative;touch-action:none;background:#fff;padding:0"><canvas style="position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;max-height:none;background:#fff;touch-action:none"></canvas></div>`;
   document.body.appendChild(ov);
   const cvEl=ov.querySelector('.cv'),cv=ov.querySelector('canvas'),ctx=cv.getContext('2d'),wsel=ov.querySelector('#pzw');
-  cv.width=W;cv.height=H;
-  const apply=()=>{cv.style.transform=`translate(${tx}px,${ty}px) scale(${zoom})`};
-  function fit(){const r=cvEl.getBoundingClientRect(),k=Math.min((r.width-16)/W,(r.height-16)/H),cw=W*k,ch=H*k;cv.style.width=cw+'px';cv.style.height=ch+'px';bx=(r.width-cw)/2;by=(r.height-ch)/2;cv.style.left=bx+'px';cv.style.top=by+'px';apply()}
-  const onRes=()=>fit();window.addEventListener('resize',onRes);
-  function path(s){const p=s.p,n=p.length;ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);if(n===1){ctx.lineTo(p[0][0]+.01,p[0][1]);return}
-    for(let i=1;i<n-1;i++){const mx=(p[i][0]+p[i+1][0])/2,my=(p[i][1]+p[i+1][1])/2;ctx.quadraticCurveTo(p[i][0],p[i][1],mx,my)}ctx.lineTo(p[n-1][0],p[n-1][1])}
-  function draw1(s){if(!s.p.length)return;ctx.strokeStyle=s.e?'#ffffff':s.c;ctx.lineWidth=s.w;ctx.lineCap='round';ctx.lineJoin='round';path(s);ctx.stroke()}
-  function redraw(){ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H);strokes.forEach(draw1)}
-  const logical=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
-  function addPt(e){const [x,y]=logical(e),p=cur.p,l=p[p.length-1];if(l&&Math.hypot(x-l[0],y-l[1])<1.5)return;p.push([Math.round(x*10)/10,Math.round(y*10)/10]);
-    ctx.strokeStyle=cur.e?'#ffffff':cur.c;ctx.lineWidth=cur.w;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();
+  function path(c,s){const p=s.p,n=p.length;c.beginPath();c.moveTo(p[0][0],p[0][1]);if(n===1){c.lineTo(p[0][0]+.01,p[0][1]);return}
+    for(let i=1;i<n-1;i++){const mx=(p[i][0]+p[i+1][0])/2,my=(p[i][1]+p[i+1][1])/2;c.quadraticCurveTo(p[i][0],p[i][1],mx,my)}c.lineTo(p[n-1][0],p[n-1][1])}
+  function draw1(c,s){if(!s.p.length)return;c.strokeStyle=s.e?'#ffffff':s.c;c.lineWidth=s.w;c.lineCap='round';c.lineJoin='round';path(c,s);c.stroke()}
+  function bbox(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,any=false;strokes.forEach(s=>{if(s.e||!s.p.length)return;any=true;const h=s.w/2;s.p.forEach(q=>{x0=Math.min(x0,q[0]-h);y0=Math.min(y0,q[1]-h);x1=Math.max(x1,q[0]+h);y1=Math.max(y1,q[1]+h)})});return any?{x0,y0,x1,y1}:null}
+  const setT=()=>ctx.setTransform(dpr*zoom,0,0,dpr*zoom,dpr*tx,dpr*ty);
+  function redraw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);setT();strokes.forEach(s=>draw1(ctx,s));
+    const b=bbox();if(b){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.setLineDash([6,5]);ctx.strokeStyle='#4aa3ff';ctx.lineWidth=1;
+      ctx.strokeRect((b.x0-MG)*zoom+tx,(b.y0-MG)*zoom+ty,(b.x1-b.x0+2*MG)*zoom,(b.y1-b.y0+2*MG)*zoom);ctx.setLineDash([])}}
+  const sched=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;redraw()})};
+  function size(){const r=cvEl.getBoundingClientRect();cw=r.width;ch=r.height;cv.width=Math.max(1,Math.round(cw*dpr));cv.height=Math.max(1,Math.round(ch*dpr))}
+  function fitView(){const b=bbox();if(!b){zoom=Math.max(.05,cw/1600);tx=0;ty=0;return}
+    const bw=Math.max(b.x1-b.x0,20),bh=Math.max(b.y1-b.y0,20);zoom=Math.max(.02,Math.min(3,cw/(bw*1.15),ch/(bh*1.15)));tx=cw/2-((b.x0+b.x1)/2)*zoom;ty=ch/2-((b.y0+b.y1)/2)*zoom}
+  let locked=false,fsOn=false;const onRes=()=>{const wx=(cw/2-tx)/zoom,wy=(ch/2-ty)/zoom;size();tx=cw/2-wx*zoom;ty=ch/2-wy*zoom;redraw()};const onOri=()=>setTimeout(onRes,300);window.addEventListener('resize',onRes);window.addEventListener('orientationchange',onOri);
+  const world=e=>{const r=cv.getBoundingClientRect();return [((e.clientX-r.left)-tx)/zoom,((e.clientY-r.top)-ty)/zoom]};
+  function addPt(e){const [x,y]=world(e),p=cur.p,l=p[p.length-1];if(l&&Math.hypot(x-l[0],y-l[1])<1.5/zoom)return;p.push([Math.round(x*10)/10,Math.round(y*10)/10]);
+    setT();ctx.strokeStyle=cur.e?'#ffffff':cur.c;ctx.lineWidth=cur.w;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();
     if(p.length===1){ctx.moveTo(p[0][0],p[0][1]);ctx.lineTo(p[0][0]+.01,p[0][1])}else{ctx.moveTo(p[p.length-2][0],p[p.length-2][1]);ctx.lineTo(p[p.length-1][0],p[p.length-1][1])}ctx.stroke()}
   function startStroke(e){const w=+wsel.value,er=tool==='era';cur={c:col,w:er?Math.max(w*4,18):w,e:er?1:0,p:[]};curId=e.pointerId;snap=strokes.slice();addPt(e)}
   function endStroke(cancel){if(!cur)return;if(!cancel&&cur.p.length){hist.push(snap);if(hist.length>100)hist.shift();redo=[];strokes.push(cur);dirty=true}cur=null;curId=null;redraw()}
   function segD(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy;let t=l2?((px-a[0])*dx+(py-a[1])*dy)/l2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-(a[0]+t*dx),py-(a[1]+t*dy))}
   function near(s,x,y,t){const p=s.p;if(p.length===1)return Math.hypot(x-p[0][0],y-p[0][1])<=t;for(let i=0;i<p.length-1;i++)if(segD(x,y,p[i],p[i+1])<=t)return true;return false}
-  function delAt(e){const [x,y]=logical(e),tol=14*W/cv.getBoundingClientRect().width;const hit=strokes.filter(s=>near(s,x,y,tol+s.w/2));if(!hit.length)return;
+  function delAt(e){const [x,y]=world(e),tol=14/zoom;const hit=strokes.filter(s=>near(s,x,y,tol+s.w/2));if(!hit.length)return;
     if(!delPushed){hist.push(snap);if(hist.length>100)hist.shift();redo=[];delPushed=true}strokes=strokes.filter(s=>!hit.includes(s));dirty=true;redraw()}
   function startGest(){const ps=[...ptrs.values()],r=cvEl.getBoundingClientRect();
     if(ps.length<2){const p=ps[0];gest={t:'pan',sx:p.x,sy:p.y,tx0:tx,ty0:ty}}
     else{const a=ps[0],b=ps[1];gest={t:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,mx0:(a.x+b.x)/2-r.left,my0:(a.y+b.y)/2-r.top,z0:zoom,tx0:tx,ty0:ty}}}
   function doGest(){const ps=[...ptrs.values()];if(!gest||!ps.length)return;
     if(gest.t==='pan'){tx=gest.tx0+(ps[0].x-gest.sx);ty=gest.ty0+(ps[0].y-gest.sy)}
-    else if(ps.length>=2){const a=ps[0],b=ps[1],r=cvEl.getBoundingClientRect(),d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2-r.left,my=(a.y+b.y)/2-r.top,z1=Math.max(.5,Math.min(8,gest.z0*d/gest.d0));
-      const cx=(gest.mx0-bx-gest.tx0)/gest.z0,cy=(gest.my0-by-gest.ty0)/gest.z0;zoom=z1;tx=mx-bx-cx*z1;ty=my-by-cy*z1}
-    apply()}
+    else if(ps.length>=2){const a=ps[0],b=ps[1],r=cvEl.getBoundingClientRect(),d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2-r.left,my=(a.y+b.y)/2-r.top,z1=Math.max(.02,Math.min(12,gest.z0*d/gest.d0));
+      const wx=(gest.mx0-gest.tx0)/gest.z0,wy=(gest.my0-gest.ty0)/gest.z0;zoom=z1;tx=mx-wx*z1;ty=my-wy*z1}
+    sched()}
   cvEl.onpointerdown=e=>{e.preventDefault();
     if(e.pointerType==='touch'&&penSeen&&[...ptrs.values()].some(p=>p.t==='pen'))return;
     try{cvEl.setPointerCapture(e.pointerId)}catch(_){}
@@ -204,23 +208,30 @@ function abrirPizarra(idx){
     if(erasing&&ptrs.size===0){erasing=false;delPushed=false}
     if(gest){if(ptrs.size===0)gest=null;else if(gest.t==='pinch'&&ptrs.size<2)startGest()}};
   cvEl.onpointerup=cvEl.onpointercancel=up;
-  cvEl.onwheel=e=>{e.preventDefault();const r=cvEl.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,z1=Math.max(.5,Math.min(8,zoom*(e.deltaY<0?1.15:1/1.15))),cx=(mx-bx-tx)/zoom,cy=(my-by-ty)/zoom;zoom=z1;tx=mx-bx-cx*z1;ty=my-by-cy*z1;apply()};
+  cvEl.onwheel=e=>{e.preventDefault();const r=cvEl.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,z1=Math.max(.02,Math.min(12,zoom*(e.deltaY<0?1.15:1/1.15))),wx=(mx-tx)/zoom,wy=(my-ty)/zoom;zoom=z1;tx=mx-wx*z1;ty=my-wy*z1;sched()};
   ov.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;ov.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b))});
   ov.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=b.dataset.c;ov.querySelectorAll('[data-c]').forEach(x=>x.style.outline=x===b?'3px solid #0af':'');if(tool!=='pen'){tool='pen';ov.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t==='pen'))}});
   ov.querySelector('#pzu').onclick=()=>{endStroke(true);if(!hist.length)return;redo.push(strokes.slice());strokes=hist.pop();dirty=true;redraw()};
   ov.querySelector('#pzr').onclick=()=>{if(!redo.length)return;hist.push(strokes.slice());strokes=redo.pop();dirty=true;redraw()};
-  ov.querySelector('#pzf').onclick=()=>{zoom=1;tx=0;ty=0;apply()};
-  ov.querySelector('#pzo').onclick=()=>{if(strokes.length){toast('Para girar el lienzo, vacíalo antes con 🗑');return}[W,H]=[H,W];cv.width=W;cv.height=H;zoom=1;tx=0;ty=0;fit();redraw()};
-  ov.querySelector('#pzl').onclick=()=>{if(strokes.length&&confirm('¿Borrar todo el dibujo?')){hist.push(strokes.slice());redo=[];strokes=[];dirty=true;redraw()}};
-  const cerrar=()=>{window.removeEventListener('resize',onRes);ov.remove()};
+  ov.querySelector('#pzf').onclick=()=>{fitView();redraw()};
+  ov.querySelector('#pzl').onclick=()=>{if(strokes.length&&confirm('¿Borrar todo el dibujo?')){hist.push(strokes.slice());redo=[];strokes=[];dirty=true;fitView();redraw()}};
+  const unlock=()=>{try{screen.orientation.unlock()}catch(_){}try{if(fsOn&&document.fullscreenElement)document.exitFullscreen()}catch(_){}locked=false;fsOn=false};
+  const cerrar=()=>{window.removeEventListener('resize',onRes);window.removeEventListener('orientationchange',onOri);if(locked)unlock();ov.remove()};
+  ov.querySelector('#pzk').onclick=async e=>{const b=e.currentTarget;
+    if(locked){unlock();b.textContent='🔓';b.classList.remove('on');toast('Giro desbloqueado');return}
+    const o=screen.orientation;if(!o||!o.lock){toast('Este navegador no permite bloquear el giro. Usa el bloqueo de rotación del sistema.');return}
+    try{await o.lock(o.type)}catch(_){try{if(!document.fullscreenElement){await document.documentElement.requestFullscreen();fsOn=true}await o.lock(o.type)}catch(__){try{if(fsOn&&document.fullscreenElement)document.exitFullscreen()}catch(_){}fsOn=false;toast('No se puede bloquear desde la web en este dispositivo. Usa el bloqueo de rotación del sistema.');return}}
+    locked=true;b.textContent='🔒';b.classList.add('on');toast('Giro bloqueado')};
   ov.querySelector('#pzx').onclick=()=>{if(dirty&&!confirm('¿Descartar el dibujo?'))return;cerrar()};
-  ov.querySelector('#pzs').onclick=async()=>{endStroke(false);if(!strokes.length){toast('Dibuja algo antes de guardar');return}
-    redraw();const data=cv.toDataURL('image/jpeg',.9),blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92)),vec={W,H,s:strokes};
-    if(old){old.data=data;old.w=W;old.h=H;old.vec=vec}else f.croquis.push({data,w:W,h:H,pie:'',vec});
+  ov.querySelector('#pzs').onclick=async()=>{endStroke(false);const b=bbox();if(!b){toast('Dibuja algo antes de guardar');return}
+    const x0=b.x0-MG,y0=b.y0-MG,WW=b.x1-b.x0+2*MG,HH=b.y1-b.y0+2*MG,sc=Math.min(2,2400/Math.max(WW,HH)),w=Math.ceil(WW*sc),h=Math.ceil(HH*sc);
+    const oc=document.createElement('canvas');oc.width=w;oc.height=h;const c2=oc.getContext('2d');c2.fillStyle='#ffffff';c2.fillRect(0,0,w,h);c2.setTransform(sc,0,0,sc,-x0*sc,-y0*sc);strokes.forEach(s=>draw1(c2,s));
+    const data=oc.toDataURL('image/jpeg',.9),blob=await new Promise(r=>oc.toBlob(r,'image/jpeg',.92)),vec={v:2,s:strokes};
+    if(old){old.data=data;old.w=w;old.h=h;old.vec=vec}else f.croquis.push({data,w,h,pie:'',vec});
     cerrar();save();render();
     try{await guardarOriginales([new File([blob],'dibujo.jpg',{type:'image/jpeg',lastModified:Date.now()})],C(),levPref(f)+'_dibujo',false,'Croquis')}catch(_){}};
   ov.querySelector('[data-c]').click();
-  fit();redraw()}
+  size();fitView();redraw()}
 async function addCroquis(inp){try{const fl=[...inp.files],f=FI();await guardarOriginales(fl,C(),levPref(f)+'_croquis',false,'Croquis');for(const x of fl){const r=await reduce(x,2400,'image/jpeg',.88);f.croquis.push({...r,pie:''})}}catch(er){alert('Error con la imagen: '+er.message)}inp.value='';save();render()}
 function delCroq(i){if(confirm('¿Quitar este croquis de la app? El original sigue en la carpeta.')){FI().croquis.splice(i,1);save();render()}}
 function moveCroq(i,d){const a=FI().croquis,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render()}
