@@ -130,8 +130,8 @@ function vLevs(){const e=C();
   return `<div class="card"><b>${esc(e.nombre)||'(sin nº de expediente)'}</b><div class="mut">${esc(e.tipoElem)}${e.tipoElem&&dirLarga(e)?' · ':''}${esc(dirLarga(e))}</div><div class="mut">${esc(e.titular)}</div></div>
   <button class="big" onclick="nuevaLev()">+ Levantamiento</button><div style="height:10px"></div>
   ${e.levs.map(l=>`<div class="card" style="border-left:6px solid ${e.color||'#d9d9d9'}"><b>${esc(l.nombre)||'(sin nombre)'}</b> <span class="mut">· prefijo ${esc(levPref(l))}</span><div class="mut">${fmtF(l.fecha)} · ${resumenLev(l)}</div>
-  <button onclick="go('lev','${e.id}','${l.id}')">Abrir</button><button class="sec" onclick="generarWord('${e.id}',this,'${l.id}')">📄 Word</button><button class="red" onclick="delLev('${l.id}')">✕</button></div>`).join('')}
-  <button class="sec" onclick="go('home')">Volver</button><button onclick="generarWord('${e.id}',this)">📄 Word de todo</button>`}
+  <button onclick="go('lev','${e.id}','${l.id}')">Abrir</button><button class="sec" onclick="vistaPrevia('${e.id}',this,'${l.id}')" title="Vista previa">👁</button><button class="sec" onclick="generarWord('${e.id}',this,'${l.id}')">📄 Word</button><button class="red" onclick="delLev('${l.id}')">✕</button></div>`).join('')}
+  <button class="sec" onclick="go('home')">Volver</button><button class="sec" onclick="vistaPrevia('${e.id}',this)">👁 Vista previa</button><button onclick="generarWord('${e.id}',this)">📄 Word de todo</button>`}
 function nuevaLev(){const e=C(),n=e.levs.length+1,l={id:uid(),nombre:'',prefijo:'',fecha:hoy(),obs:'',nFot:0,fotos:[],croquis:[]};e.levs.push(l);save();go('lev',e.id,l.id)}
 function delLev(id){const e=C(),l=e.levs.find(x=>x.id===id);if(l&&confirm('¿Borrar el levantamiento «'+(l.nombre||'sin nombre')+'»?\n\nLas fotos originales guardadas en la carpeta no se borran.')){e.levs=e.levs.filter(x=>x.id!==id);save();render()}}
 function vLev(){const e=C(),f=FI();
@@ -146,7 +146,7 @@ function vLev(){const e=C(),f=FI();
   ${f.croquis.map((c,i)=>`<div class="ph"><img src="${c.data}"><div class="f"><textarea id="cq_${i}" style="min-height:70px" placeholder="Descripción (planta, cotas, observaciones…)" oninput="FI().croquis[${i}].pie=this.value;save()">${esc(c.pie)}</textarea><button class="sec" onclick="dictar('cq_${i}')">🎤 Dictar</button>${c.vec?`<button onclick="abrirPizarra(${i})">✎ Editar dibujo</button>`:''}<button class="sec" onclick="moveCroq(${i},-1)">↑</button><button class="sec" onclick="moveCroq(${i},1)">↓</button><button class="red" onclick="delCroq(${i})">✕</button></div></div>`).join('')}
   <div>${btnFile('🖼 Añadir croquis (galería)','multiple',"addCroquis(this)")}${btnFile('📷 Hacer foto','capture="environment"',"addCroquis(this)")}</div></div>
   <div class="card"><h3>Observaciones</h3><textarea id="obsl" style="min-height:120px" data-t="k" data-k="obs">${esc(f.obs)}</textarea><button class="sec" onclick="dictar('obsl')">🎤 Dictar</button></div>
-  <div class="bar"><button class="big" onclick="go('levs','${e.id}')">✔ Hecho</button></div>`}
+  <div class="bar"><div class="row"><button class="sec" style="flex:0 0 auto;padding:15px 14px;font-size:18px" onclick="vistaPrevia('${e.id}',this,'${f.id}')">👁 Vista previa</button><button class="big" style="flex:1;width:auto" onclick="go('levs','${e.id}')">✔ Hecho</button></div></div>`}
 
 function abrirPizarra(idx){
   const f=FI(),old=(idx!=null&&idx>=0)?f.croquis[idx]:null;
@@ -240,7 +240,7 @@ function vHome(){
   if(!S.exps.length)h+='<p class="mut">Crea tu primer expediente y revisa antes los Ajustes (⚙): carpeta de guardado, estudio, logo y formato.</p>';
   S.exps.forEach(e=>{
     h+=`<div class="card" style="border-left:8px solid ${e.color||'#d9d9d9'}"><h3>${esc(e.nombre)||'(sin nº de expediente)'}</h3><div class="mut">${esc(e.tipoElem)}${e.tipoElem&&dirLarga(e)?' · ':''}${esc(dirLarga(e))}</div><div class="mut">${esc(e.titular)}</div>
-    <button onclick="go('exp','${e.id}')">Datos generales</button><button onclick="go('levs','${e.id}')">Levantamientos (${e.stub?(e.nF||0):(e.levs||[]).length})</button><button class="sec" onclick="generarWord('${e.id}',this)">📄 Generar Word</button></div>`});
+    <button onclick="go('exp','${e.id}')">Datos generales</button><button onclick="go('levs','${e.id}')">Levantamientos (${e.stub?(e.nF||0):(e.levs||[]).length})</button><button class="sec" onclick="vistaPrevia('${e.id}',this)">👁 Vista previa</button><button class="sec" onclick="generarWord('${e.id}',this)">📄 Generar Word</button></div>`});
   return h}
 const fl=(k,l,x={})=>{const t=x.t||'o',e=target(t),id=x.list?'dl_'+t+k:'';return `<div><label>${l}</label><input type="${x.type||'text'}" ${x.type==='number'?'step="any" inputmode="decimal"':''} data-t="${t}" data-k="${k}" value="${esc(e[k])}" ${id?`list="${id}"`:''} ${x.ph?`placeholder="${esc(x.ph)}"`:''}>${id?`<datalist id="${id}">${x.list.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`:''}</div>`};
 const sl=(k,l,opts,t,x={})=>{const e=target(t),v=e[k]||(x.def||'');return `<div><label>${l}</label><select data-t="${t}" data-k="${k}" ${x.rr?'data-rr="1"':''}>${x.def?'':'<option value=""></option>'}${opts.map(o=>`<option ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`};
@@ -266,7 +266,7 @@ function vExp(){const e=C();
   <div class="card"><h3>Documento Word</h3><label>Color de sombreado de las tablas y títulos</label><input type="color" data-t="o" data-k="color" value="${e.color||'#d9d9d9'}">
   <h3 style="margin-top:14px">Logos de este expediente (cabecera, derecha)</h3>${e.logos.map((l,i)=>`<div class="lg"><img src="${l.data}"><button class="red" onclick="delLogo(${i})">✕</button></div>`).join('')}
   <label>Añadir logos</label><input type="file" accept="image/*" multiple onchange="addLogos(this)"><p class="mut">El logo del estudio (izquierda) se configura en Ajustes.</p></div>
-  <button class="sec" onclick="go('home')">Volver</button><button onclick="generarWord('${e.id}',this)">📄 Generar Word</button><button class="sec" onclick="exportarCEE()">📤 Exportar expediente</button><button class="red" onclick="delCEE()">Borrar expediente</button>`}
+  <button class="sec" onclick="go('home')">Volver</button><button class="sec" onclick="vistaPrevia('${e.id}',this)">👁 Vista previa</button><button onclick="generarWord('${e.id}',this)">📄 Generar Word</button><button class="sec" onclick="exportarCEE()">📤 Exportar expediente</button><button class="red" onclick="delCEE()">Borrar expediente</button>`}
 function phUI(ref,label){const fs=getF(ref);const q="'"+ref+"'";
   return `<div style="margin-top:6px"><b>${label}</b> (${fs.length})<div>
   <label style="display:inline-block;background:${VERDE};color:#fff;padding:10px 13px;border-radius:8px;margin-top:6px">📷 Hacer foto<input type="file" accept="image/*" capture="environment" hidden onchange="addFotosRef(${q},this)"></label>
@@ -476,7 +476,29 @@ async function generarWord(id,btn,onlyId){const t=btn.textContent;btn.textConten
   const e=await fullOf(id);if(!e){alert('No se encuentran los datos de este expediente.');btn.textContent=t;return}
   try{if(typeof docx==='undefined')await loadDocx();const dirOk=DIR?await permisoDir():false;await generar0(e,dirOk,onlyId)}catch(err){alert('Error al generar: '+(err&&err.message||err)+'\n'+((err&&err.stack)||'').slice(0,300))}
   btn.textContent=t}
-async function generar0(e,dirOk,onlyId){
+async function loadPrev(){if(window.__dp)return window.__dp;const lib=window.docx;
+  try{if(typeof JSZip==='undefined'){for(const u of ['https://unpkg.com/jszip@3/dist/jszip.min.js','https://cdn.jsdelivr.net/npm/jszip@3/dist/jszip.min.js']){try{await loadScript(u);if(typeof JSZip!=='undefined')break}catch(_){}}}
+    for(const u of ['https://unpkg.com/docx-preview@0.3/dist/docx-preview.min.js','https://cdn.jsdelivr.net/npm/docx-preview@0.3/dist/docx-preview.min.js']){try{await loadScript(u);if(window.docx&&window.docx.renderAsync)break}catch(_){}}
+    const P=window.docx;if(!P||!P.renderAsync)throw new Error('No se pudo cargar el visor (¿sin conexión?)');window.__dp=P;return P}
+  finally{window.docx=lib}}
+async function vistaPrevia(id,btn,onlyId){const t=btn.textContent;btn.textContent='Preparando…';
+  try{try{clearTimeout(T);await persist()}catch(_){}
+    const e=await fullOf(id);if(!e){alert('No se encuentran los datos de este expediente.');return}
+    if(typeof docx==='undefined')await loadDocx();
+    const r=await generar0(e,false,onlyId,true);
+    const P=await loadPrev();const old=document.getElementById('prev');if(old)old.remove();
+    const ov=document.createElement('div');ov.id='prev';ov.style.cssText='position:fixed;inset:0;z-index:70;background:#8a8f98;display:flex;flex-direction:column';
+    ov.innerHTML='<div style="display:flex;gap:8px;padding:8px;background:#222;align-items:center"><span style="color:#fff;flex:1;font-size:15px">Vista previa (aproximada)</span><button class="sec" id="pvx" style="margin:0">✕ Cerrar</button><button id="pvg" style="margin:0">Generar Word</button></div><div id="pvs" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom"><div id="pvc"></div></div>';
+    document.body.appendChild(ov);
+    const c=ov.querySelector('#pvc');
+    await P.renderAsync(r.blob,c,null,{inWrapper:true,breakPages:true,ignoreWidth:false,ignoreHeight:false,renderHeaders:true,renderFooters:true,useBase64URL:true});
+    const w=c.querySelector('section.docx'),pw=w?w.offsetWidth:794,k=Math.min(1,(ov.clientWidth-8)/(pw+8));c.style.zoom=k;
+    const wr=c.querySelector('.docx-wrapper');if(wr){wr.style.padding='4px 0 0';wr.style.background='transparent'}
+    ov.querySelector('#pvx').onclick=()=>ov.remove();
+    ov.querySelector('#pvg').onclick=()=>{ov.remove();generarWord(id,btn,onlyId)}}
+  catch(err){alert('Error en la vista previa: '+(err&&err.message||err))}
+  finally{btn.textContent=t}}
+async function generar0(e,dirOk,onlyId,prev){
   const st=S.studio,tc=st.tec||{},F=S.fmt,d=docx,W=9072,font=F.font,sz=Math.round(F.size*2),AL=d.AlignmentType;
   const fill=(e.color||'#d9d9d9').replace('#','').toUpperCase();
   const lum=parseInt(fill.slice(0,2),16)*.299+parseInt(fill.slice(2,4),16)*.587+parseInt(fill.slice(4,6),16)*.114;
@@ -549,6 +571,7 @@ async function generar0(e,dirOk,onlyId){
     fr([new d.TextRun({size:fs2,font,color:gris,children:['Página ',d.PageNumber.CURRENT,' de ',d.PageNumber.TOTAL_PAGES]})])]});
   const doc=new d.Document({styles:{default:{document:{run:{font,size:sz}}}},sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838},margin:{top:1134,bottom:1134,left:1417,right:1417,header:400,footer:400}}},headers:{default:hOther(),first:hFirst()},footers:{default:foot(),first:foot()},children:kids}]});
   const blob=await d.Packer.toBlob(doc);
+  if(prev)return {blob};
   const nl=onlyId&&levsAll[0]?'_'+levPref(levsAll[0]):'';const name=`LEVANTAMIENTO_${(e.nombre||'expediente').replace(/[^\w.-]+/g,'_')}${nl}.docx`;
   if(DIR&&dirOk){try{await volcarPendientes()}catch(_){}}
   if(DIR&&dirOk){try{const ruta=await guardarEnCarpeta(blob,name,e);await autoCopia(true);alert('✔ Guardado en: '+ruta);return}catch(er){alert('No se pudo guardar en la carpeta ('+(er.message||er)+'). Se descargará.')}}
