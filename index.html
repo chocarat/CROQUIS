@@ -40,7 +40,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:true};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='2.0',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#d4aa00',VTXT='#7a5f00';
+const VERSION='2.1',FECHA_V='20/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#d4aa00',VTXT='#7a5f00';
 const TITULO='LEVANTAMIENTO';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const DEF='Por defecto';
@@ -142,11 +142,85 @@ function vLev(){const e=C(),f=FI();
   <div class="card"><h3>Fotos del levantamiento</h3><button class="big" onclick="abrirRafaga('f:${f.id}')">📸 Ráfaga</button>
   <p class="mut">${f.nFot?'<b>'+f.nFot+'</b> fotos hechas con la ráfaga en este levantamiento. ':''}Van directas a la carpeta del expediente, sin pie de foto. Al terminar puedes marcar las singulares para el Word.</p></div>
   <div class="card"><h3>Fotos singulares (salen en el Word)</h3>${phUI('f:'+f.id,'Fotos con pie')}</div>
-  <div class="card"><h3>Croquis y planos</h3><p class="mut">Fotografías de los croquis (con el escáner de documentos del móvil). Se guardan en la subcarpeta Croquis y salen en el Word.</p>
-  ${f.croquis.map((c,i)=>`<div class="ph"><img src="${c.data}"><div class="f"><textarea id="cq_${i}" style="min-height:70px" placeholder="Descripción (planta, cotas, observaciones…)" oninput="FI().croquis[${i}].pie=this.value;save()">${esc(c.pie)}</textarea><button class="sec" onclick="dictar('cq_${i}')">🎤 Dictar</button><button class="sec" onclick="moveCroq(${i},-1)">↑</button><button class="sec" onclick="moveCroq(${i},1)">↓</button><button class="red" onclick="delCroq(${i})">✕</button></div></div>`).join('')}
+  <div class="card"><h3>Croquis y planos</h3><p class="mut">Fotografías de los croquis hechos a mano (con el escáner de documentos del móvil) o croquis dibujados aquí mismo, en un lienzo en blanco. Se guardan en la subcarpeta Croquis y salen en el Word.</p><button class="big" onclick="abrirPizarra(-1)">✏ Dibujar croquis</button><div style="height:6px"></div>
+  ${f.croquis.map((c,i)=>`<div class="ph"><img src="${c.data}"><div class="f"><textarea id="cq_${i}" style="min-height:70px" placeholder="Descripción (planta, cotas, observaciones…)" oninput="FI().croquis[${i}].pie=this.value;save()">${esc(c.pie)}</textarea><button class="sec" onclick="dictar('cq_${i}')">🎤 Dictar</button>${c.vec?`<button onclick="abrirPizarra(${i})">✎ Editar dibujo</button>`:''}<button class="sec" onclick="moveCroq(${i},-1)">↑</button><button class="sec" onclick="moveCroq(${i},1)">↓</button><button class="red" onclick="delCroq(${i})">✕</button></div></div>`).join('')}
   <div>${btnFile('🖼 Añadir croquis (galería)','multiple',"addCroquis(this)")}${btnFile('📷 Hacer foto','capture="environment"',"addCroquis(this)")}</div></div>
   <div class="card"><h3>Observaciones</h3><textarea id="obsl" style="min-height:120px" data-t="k" data-k="obs">${esc(f.obs)}</textarea><button class="sec" onclick="dictar('obsl')">🎤 Dictar</button></div>
   <div class="bar"><button class="big" onclick="go('levs','${e.id}')">✔ Hecho</button></div>`}
+
+function abrirPizarra(idx){
+  const f=FI(),old=(idx!=null&&idx>=0)?f.croquis[idx]:null;
+  let W=old&&old.vec?old.vec.W:1600,H=old&&old.vec?old.vec.H:1200;
+  let strokes=old&&old.vec?old.vec.s.slice():[],hist=[],redo=[],snap=null;
+  const cols=['#111111','#d32f2f','#1565c0','#2e7d32'];
+  let tool='pen',col=cols[0],dirty=false,penSeen=false,cur=null,curId=null,zoom=1,tx=0,ty=0,bx=0,by=0,erasing=false,delPushed=false,gest=null;
+  const ptrs=new Map();
+  const ov=document.createElement('div');ov.className='ann';ov.id='pz';
+  ov.innerHTML=`<div class="tb"><button data-t="pen" class="sec on">✏ Lápiz</button><button data-t="era" class="sec">⌫ Goma</button><button data-t="del" class="sec">✂ Trazo</button><button data-t="pan" class="sec">✋</button>${cols.map(c=>`<button class="sw" data-c="${c}" style="background:${c}"></button>`).join('')}<select id="pzw" style="width:auto;padding:8px"><option value="3">Fino</option><option value="6" selected>Medio</option><option value="12">Grueso</option></select><button class="sec" id="pzu" title="Deshacer">↶</button><button class="sec" id="pzr" title="Rehacer">↷</button><button class="sec" id="pzf" title="Ajustar">⌖</button><button class="sec" id="pzo" title="Girar lienzo">↻</button><button class="sec" id="pzl" title="Borrar todo">🗑</button><button id="pzs">✔ Guardar</button><button class="red" id="pzx">✕</button></div><div class="cv" style="position:relative;touch-action:none;background:#555"><canvas style="position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;touch-action:none;max-width:none;max-height:none"></canvas></div>`;
+  document.body.appendChild(ov);
+  const cvEl=ov.querySelector('.cv'),cv=ov.querySelector('canvas'),ctx=cv.getContext('2d'),wsel=ov.querySelector('#pzw');
+  cv.width=W;cv.height=H;
+  const apply=()=>{cv.style.transform=`translate(${tx}px,${ty}px) scale(${zoom})`};
+  function fit(){const r=cvEl.getBoundingClientRect(),k=Math.min((r.width-16)/W,(r.height-16)/H),cw=W*k,ch=H*k;cv.style.width=cw+'px';cv.style.height=ch+'px';bx=(r.width-cw)/2;by=(r.height-ch)/2;cv.style.left=bx+'px';cv.style.top=by+'px';apply()}
+  const onRes=()=>fit();window.addEventListener('resize',onRes);
+  function path(s){const p=s.p,n=p.length;ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);if(n===1){ctx.lineTo(p[0][0]+.01,p[0][1]);return}
+    for(let i=1;i<n-1;i++){const mx=(p[i][0]+p[i+1][0])/2,my=(p[i][1]+p[i+1][1])/2;ctx.quadraticCurveTo(p[i][0],p[i][1],mx,my)}ctx.lineTo(p[n-1][0],p[n-1][1])}
+  function draw1(s){if(!s.p.length)return;ctx.strokeStyle=s.e?'#ffffff':s.c;ctx.lineWidth=s.w;ctx.lineCap='round';ctx.lineJoin='round';path(s);ctx.stroke()}
+  function redraw(){ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H);strokes.forEach(draw1)}
+  const logical=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
+  function addPt(e){const [x,y]=logical(e),p=cur.p,l=p[p.length-1];if(l&&Math.hypot(x-l[0],y-l[1])<1.5)return;p.push([Math.round(x*10)/10,Math.round(y*10)/10]);
+    ctx.strokeStyle=cur.e?'#ffffff':cur.c;ctx.lineWidth=cur.w;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();
+    if(p.length===1){ctx.moveTo(p[0][0],p[0][1]);ctx.lineTo(p[0][0]+.01,p[0][1])}else{ctx.moveTo(p[p.length-2][0],p[p.length-2][1]);ctx.lineTo(p[p.length-1][0],p[p.length-1][1])}ctx.stroke()}
+  function startStroke(e){const w=+wsel.value,er=tool==='era';cur={c:col,w:er?w*4:w,e:er?1:0,p:[]};curId=e.pointerId;snap=strokes.slice();addPt(e)}
+  function endStroke(cancel){if(!cur)return;if(!cancel&&cur.p.length){hist.push(snap);if(hist.length>100)hist.shift();redo=[];strokes.push(cur);dirty=true}cur=null;curId=null;redraw()}
+  function segD(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy;let t=l2?((px-a[0])*dx+(py-a[1])*dy)/l2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-(a[0]+t*dx),py-(a[1]+t*dy))}
+  function near(s,x,y,t){const p=s.p;if(p.length===1)return Math.hypot(x-p[0][0],y-p[0][1])<=t;for(let i=0;i<p.length-1;i++)if(segD(x,y,p[i],p[i+1])<=t)return true;return false}
+  function delAt(e){const [x,y]=logical(e),tol=14*W/cv.getBoundingClientRect().width;const hit=strokes.filter(s=>near(s,x,y,tol+s.w/2));if(!hit.length)return;
+    if(!delPushed){hist.push(snap);if(hist.length>100)hist.shift();redo=[];delPushed=true}strokes=strokes.filter(s=>!hit.includes(s));dirty=true;redraw()}
+  function startGest(){const ps=[...ptrs.values()],r=cvEl.getBoundingClientRect();
+    if(ps.length<2){const p=ps[0];gest={t:'pan',sx:p.x,sy:p.y,tx0:tx,ty0:ty}}
+    else{const a=ps[0],b=ps[1];gest={t:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,mx0:(a.x+b.x)/2-r.left,my0:(a.y+b.y)/2-r.top,z0:zoom,tx0:tx,ty0:ty}}}
+  function doGest(){const ps=[...ptrs.values()];if(!gest||!ps.length)return;
+    if(gest.t==='pan'){tx=gest.tx0+(ps[0].x-gest.sx);ty=gest.ty0+(ps[0].y-gest.sy)}
+    else if(ps.length>=2){const a=ps[0],b=ps[1],r=cvEl.getBoundingClientRect(),d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2-r.left,my=(a.y+b.y)/2-r.top,z1=Math.max(.5,Math.min(8,gest.z0*d/gest.d0));
+      const cx=(gest.mx0-bx-gest.tx0)/gest.z0,cy=(gest.my0-by-gest.ty0)/gest.z0;zoom=z1;tx=mx-bx-cx*z1;ty=my-by-cy*z1}
+    apply()}
+  cvEl.onpointerdown=e=>{e.preventDefault();
+    if(e.pointerType==='touch'&&penSeen&&[...ptrs.values()].some(p=>p.t==='pen'))return;
+    try{cvEl.setPointerCapture(e.pointerId)}catch(_){}
+    if(e.pointerType==='pen'){penSeen=true;for(const [id,p] of [...ptrs]){if(p.t==='touch')ptrs.delete(id)}gest=null}
+    ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.pointerType});
+    if(ptrs.size>=2){endStroke(true);startGest();return}
+    const can=e.pointerType!=='touch'||!penSeen;
+    if(tool==='pan'||!can){startGest();return}
+    if(tool==='del'){snap=strokes.slice();erasing=true;delPushed=false;delAt(e);return}
+    startStroke(e)};
+  cvEl.onpointermove=e=>{const p=ptrs.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
+    if(gest){doGest();return}
+    if(cur&&e.pointerId===curId){const ev=e.getCoalescedEvents?e.getCoalescedEvents():[];(ev.length?ev:[e]).forEach(addPt)}
+    else if(erasing)delAt(e)};
+  const up=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);
+    if(cur&&e.pointerId===curId)endStroke(false);
+    if(erasing&&ptrs.size===0){erasing=false;delPushed=false}
+    if(gest){if(ptrs.size===0)gest=null;else if(gest.t==='pinch'&&ptrs.size<2)startGest()}};
+  cvEl.onpointerup=cvEl.onpointercancel=up;
+  cvEl.onwheel=e=>{e.preventDefault();const r=cvEl.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,z1=Math.max(.5,Math.min(8,zoom*(e.deltaY<0?1.15:1/1.15))),cx=(mx-bx-tx)/zoom,cy=(my-by-ty)/zoom;zoom=z1;tx=mx-bx-cx*z1;ty=my-by-cy*z1;apply()};
+  ov.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;ov.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b))});
+  ov.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=b.dataset.c;ov.querySelectorAll('[data-c]').forEach(x=>x.style.outline=x===b?'3px solid #0af':'');if(tool!=='pen'){tool='pen';ov.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t==='pen'))}});
+  ov.querySelector('#pzu').onclick=()=>{endStroke(true);if(!hist.length)return;redo.push(strokes.slice());strokes=hist.pop();dirty=true;redraw()};
+  ov.querySelector('#pzr').onclick=()=>{if(!redo.length)return;hist.push(strokes.slice());strokes=redo.pop();dirty=true;redraw()};
+  ov.querySelector('#pzf').onclick=()=>{zoom=1;tx=0;ty=0;apply()};
+  ov.querySelector('#pzo').onclick=()=>{if(strokes.length){toast('Para girar el lienzo, vacíalo antes con 🗑');return}[W,H]=[H,W];cv.width=W;cv.height=H;zoom=1;tx=0;ty=0;fit();redraw()};
+  ov.querySelector('#pzl').onclick=()=>{if(strokes.length&&confirm('¿Borrar todo el dibujo?')){hist.push(strokes.slice());redo=[];strokes=[];dirty=true;redraw()}};
+  const cerrar=()=>{window.removeEventListener('resize',onRes);ov.remove()};
+  ov.querySelector('#pzx').onclick=()=>{if(dirty&&!confirm('¿Descartar el dibujo?'))return;cerrar()};
+  ov.querySelector('#pzs').onclick=async()=>{endStroke(false);if(!strokes.length){toast('Dibuja algo antes de guardar');return}
+    redraw();const data=cv.toDataURL('image/jpeg',.9),blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92)),vec={W,H,s:strokes};
+    if(old){old.data=data;old.w=W;old.h=H;old.vec=vec}else f.croquis.push({data,w:W,h:H,pie:'',vec});
+    cerrar();save();render();
+    try{await guardarOriginales([new File([blob],'dibujo.jpg',{type:'image/jpeg',lastModified:Date.now()})],C(),levPref(f)+'_dibujo',false,'Croquis')}catch(_){}};
+  ov.querySelector('[data-c]').click();
+  fit();redraw()}
 async function addCroquis(inp){try{const fl=[...inp.files],f=FI();await guardarOriginales(fl,C(),levPref(f)+'_croquis',false,'Croquis');for(const x of fl){const r=await reduce(x,2400,'image/jpeg',.88);f.croquis.push({...r,pie:''})}}catch(er){alert('Error con la imagen: '+er.message)}inp.value='';save();render()}
 function delCroq(i){if(confirm('¿Quitar este croquis de la app? El original sigue en la carpeta.')){FI().croquis.splice(i,1);save();render()}}
 function moveCroq(i,d){const a=FI().croquis,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render()}
@@ -329,8 +403,9 @@ function vAjustes(){const s=S.studio,t=s.tec,f=S.fmt;
   <div class="card"><button class="sec" onclick="go('acerca')">Acerca de · versión ${VERSION}</button></div>`}
 function vAcerca(){return `<div class="card" style="text-align:center"><img src="icon-192.png" style="width:96px;border-radius:18px"><h3>CROQUIS · Levantamientos y croquis</h3><div class="mut">Versión ${VERSION} · ${FECHA_V}</div></div>
   <div class="card"><h3>Ayuda</h3><p>Guía de uso de la aplicación: instalación, ajustes, expedientes, levantamientos, ráfaga de fotos, croquis y problemas frecuentes.</p><a href="guia.pdf" target="_blank" rel="noopener" style="display:block;text-align:center;background:#d4aa00;color:#fff;padding:13px;border-radius:8px;text-decoration:none;font-size:16px">📖 Abrir la guía de uso (PDF)</a></div>
-  <div class="card"><h3>Información</h3><p>Aplicación web para organizar levantamientos in situ: datos del expediente, fotos en ráfaga guardadas directamente en la carpeta, croquis con medidas y un Word de apoyo.</p>
+  <div class="card"><h3>Información</h3><p>Aplicación web para organizar levantamientos in situ: datos del expediente, fotos en ráfaga guardadas directamente en la carpeta, croquis (fotografiados o dibujados en la app) y un Word de apoyo.</p>
   <p class="mut">Los datos se guardan únicamente en este dispositivo (navegador). No se envían a ningún servidor. Haz copias con Exportar JSON en Ajustes.</p></div>
+  <div class="card"><h3>Aviso</h3><p><b>Aviso.</b> Esta aplicación se ha creado para uso personal de su autor y se publica tal cual, sin garantía de ningún tipo. Quien la utilice lo hace bajo su exclusiva responsabilidad. El autor no responde de los daños, pérdidas de datos o perjuicios derivados de su uso, ni de la exactitud de los documentos que genera, que debe revisar y firmar el técnico competente. No sustituye al criterio profesional ni a la normativa aplicable.</p></div>
   <div class="card"><h3>Autor</h3><p>${esc(AUTOR)}</p><h3>Licencia</h3><p>© 2026 Javier Peña Alcalde. Licencia MIT.</p><h3>Componentes de terceros</h3><p class="mut">docx (MIT) para generar el archivo Word. Los logos que añada cada usuario son propiedad de sus titulares.</p></div>
   <button class="sec" onclick="go('ajustes')">Volver</button>`}
 function nuevoCEE(){const e={id:uid(),nombre:'',color:'#d9d9d9',logos:[],fachadas:[],levs:[],mod:Date.now()};normE(e);S.exps.push(e);DIRTY.add(e.id);save();go('exp',e.id)}
