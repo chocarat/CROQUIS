@@ -152,11 +152,11 @@ function abrirPizarra(idx){
   const f=FI(),old=(idx!=null&&idx>=0)?f.croquis[idx]:null;
   let W=old&&old.vec?old.vec.W:1600,H=old&&old.vec?old.vec.H:1200;
   let strokes=old&&old.vec?old.vec.s.slice():[],hist=[],redo=[],snap=null;
-  const cols=['#111111','#d32f2f','#1565c0','#2e7d32'];
+  const cols=['#111111','#8c8c8c','#d32f2f','#1565c0','#2e7d32'];
   let tool='pen',col=cols[0],dirty=false,penSeen=false,cur=null,curId=null,zoom=1,tx=0,ty=0,bx=0,by=0,erasing=false,delPushed=false,gest=null;
   const ptrs=new Map();
   const ov=document.createElement('div');ov.className='ann';ov.id='pz';
-  ov.innerHTML=`<div class="tb"><button data-t="pen" class="sec on">✏ Lápiz</button><button data-t="era" class="sec">⌫ Goma</button><button data-t="del" class="sec">✂ Trazo</button><button data-t="pan" class="sec">✋</button>${cols.map(c=>`<button class="sw" data-c="${c}" style="background:${c}"></button>`).join('')}<select id="pzw" style="width:auto;padding:8px"><option value="3">Fino</option><option value="6" selected>Medio</option><option value="12">Grueso</option></select><button class="sec" id="pzu" title="Deshacer">↶</button><button class="sec" id="pzr" title="Rehacer">↷</button><button class="sec" id="pzf" title="Ajustar">⌖</button><button class="sec" id="pzo" title="Girar lienzo">↻</button><button class="sec" id="pzl" title="Borrar todo">🗑</button><button id="pzs">✔ Guardar</button><button class="red" id="pzx">✕</button></div><div class="cv" style="position:relative;touch-action:none;background:#555"><canvas style="position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;touch-action:none;max-width:none;max-height:none"></canvas></div>`;
+  ov.innerHTML=`<div class="tb"><button data-t="pen" class="sec on">✏ Lápiz</button><button data-t="era" class="sec">⌫ Goma</button><button data-t="del" class="sec">✂ Trazo</button><button data-t="pan" class="sec">✋</button>${cols.map(c=>`<button class="sw" data-c="${c}" style="background:${c}"></button>`).join('')}<select id="pzw" style="width:auto;padding:8px"><option value="1.5">Extrafino</option><option value="3">Fino</option><option value="6" selected>Medio</option><option value="12">Grueso</option></select><button class="sec" id="pzu" title="Deshacer">↶</button><button class="sec" id="pzr" title="Rehacer">↷</button><button class="sec" id="pzf" title="Ajustar">⌖</button><button class="sec" id="pzo" title="Girar lienzo">↻</button><button class="sec" id="pzl" title="Borrar todo">🗑</button><button id="pzs">✔ Guardar</button><button class="red" id="pzx">✕</button></div><div class="cv" style="position:relative;touch-action:none;background:#555"><canvas style="position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;touch-action:none;max-width:none;max-height:none"></canvas></div>`;
   document.body.appendChild(ov);
   const cvEl=ov.querySelector('.cv'),cv=ov.querySelector('canvas'),ctx=cv.getContext('2d'),wsel=ov.querySelector('#pzw');
   cv.width=W;cv.height=H;
@@ -171,7 +171,7 @@ function abrirPizarra(idx){
   function addPt(e){const [x,y]=logical(e),p=cur.p,l=p[p.length-1];if(l&&Math.hypot(x-l[0],y-l[1])<1.5)return;p.push([Math.round(x*10)/10,Math.round(y*10)/10]);
     ctx.strokeStyle=cur.e?'#ffffff':cur.c;ctx.lineWidth=cur.w;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();
     if(p.length===1){ctx.moveTo(p[0][0],p[0][1]);ctx.lineTo(p[0][0]+.01,p[0][1])}else{ctx.moveTo(p[p.length-2][0],p[p.length-2][1]);ctx.lineTo(p[p.length-1][0],p[p.length-1][1])}ctx.stroke()}
-  function startStroke(e){const w=+wsel.value,er=tool==='era';cur={c:col,w:er?w*4:w,e:er?1:0,p:[]};curId=e.pointerId;snap=strokes.slice();addPt(e)}
+  function startStroke(e){const w=+wsel.value,er=tool==='era';cur={c:col,w:er?Math.max(w*4,18):w,e:er?1:0,p:[]};curId=e.pointerId;snap=strokes.slice();addPt(e)}
   function endStroke(cancel){if(!cur)return;if(!cancel&&cur.p.length){hist.push(snap);if(hist.length>100)hist.shift();redo=[];strokes.push(cur);dirty=true}cur=null;curId=null;redraw()}
   function segD(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy;let t=l2?((px-a[0])*dx+(py-a[1])*dy)/l2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-(a[0]+t*dx),py-(a[1]+t*dy))}
   function near(s,x,y,t){const p=s.p;if(p.length===1)return Math.hypot(x-p[0][0],y-p[0][1])<=t;for(let i=0;i<p.length-1;i++)if(segD(x,y,p[i],p[i+1])<=t)return true;return false}
